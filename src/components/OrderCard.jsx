@@ -4,12 +4,14 @@ import StatusTracker from './StatusTracker'
 export default function OrderCard({ order, kitchen = false, onStatus, onReject }) {
   const elapsed = Math.max(0, Math.floor((Date.now() - new Date(order.createdAt).getTime()) / 60000))
   const action = order.status === 'new'
-    ? ['Accept order', 'preparing']
-    : order.status === 'preparing'
-      ? ['Mark ready', 'ready']
-      : order.status === 'ready'
-        ? ['Mark served', 'served']
-        : null
+    ? ['Accept order', 'accepted']
+    : order.status === 'accepted'
+      ? ['Start preparing', 'preparing']
+      : order.status === 'preparing'
+        ? ['Mark ready', 'ready']
+        : order.status === 'ready'
+          ? ['Mark served', 'served']
+          : null
   return (
     <article className={`order-card ${kitchen && elapsed >= 15 ? 'order-overdue' : ''}`}>
       <div className="order-card-top"><div><span className="eyebrow">{kitchen ? `TABLE ${order.tableNumber}` : `TABLE ${order.tableNumber} · ${order.id}`}</span><h3>{order.id}</h3></div><span className={`status-badge ${order.status}`}>{order.status === 'new' ? 'New order' : order.status}</span></div>

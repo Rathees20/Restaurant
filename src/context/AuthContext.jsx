@@ -13,6 +13,12 @@ function loadUser() {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(loadUser)
+  // useEffect(() => {
+  //   const handleSessionExpired = () => setUser(null)
+  //   window.addEventListener('restaurant-session-expired', handleSessionExpired)
+  //   return () => window.removeEventListener('restaurant-session-expired', handleSessionExpired)
+  // }, [])
+
   const value = useMemo(() => ({
     user,
     signIn(nextUser) {

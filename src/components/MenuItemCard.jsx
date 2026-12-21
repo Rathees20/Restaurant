@@ -4,7 +4,8 @@ export default function MenuItemCard({ item, quantity, onAdd, onQuantity }) {
   return (
     <article className={`menu-card ${!item.available ? 'unavailable' : ''}`}>
       <div className="menu-image-wrap">
-        <img className="menu-image" src={item.image} alt="" loading="lazy" />
+        <div className="menu-image-placeholder" aria-hidden="true">Image unavailable</div>
+        {item.image && <img className="menu-image" src={item.image} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true }} />}
         <span className={`food-mark ${item.isVeg ? 'veg' : 'nonveg'}`} aria-label={item.isVeg ? 'Vegetarian' : 'Non-vegetarian'}><i /></span>
         {!item.available && <span className="sold-out">Sold out</span>}
       </div>

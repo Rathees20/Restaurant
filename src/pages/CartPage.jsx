@@ -14,6 +14,7 @@ export default function CartPage() {
 
   async function placeOrder() {
     if (!cart.tableNumber || !cart.items.length) return
+    if (!window.confirm(`Place this order for table ${cart.tableNumber} totaling ${formatCurrency(bill.total)}?`)) return
     setBusy(true)
     setError('')
     try {

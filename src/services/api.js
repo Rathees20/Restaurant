@@ -6,12 +6,14 @@ async function request(path, { method = 'GET', body } = {}) {
   const headers = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
-  try {
-    const user = JSON.parse(localStorage.getItem('restaurant-user') || 'null')
-    if (user?.token) headers.Authorization = `Bearer ${user.token}`
-  } catch (error) {
-    console.error('Could not read the staff session.', error)
-  }
+  
+    try {
+      const user = JSON.parse(localStorage.getItem('restaurant-user') || 'null')
+      if (user?.token) headers.Authorization = `Bearer ${user.token}`
+    } catch (error) {
+      console.error('Could not read the staff session.', error)
+    }
+  
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
@@ -31,6 +33,11 @@ async function request(path, { method = 'GET', body } = {}) {
   }
 
   if (!response.ok) {
+    // if (response.status === 401 && result?.error?.code === 'INVALID_TOKEN') {
+    //   localStorage.removeItem('restaurant-user')
+    //   window.dispatchEvent(new Event('restaurant-session-expired'))
+    // }
+
     const validationErrors = result?.errors
     const validationMessage = Array.isArray(validationErrors)
       ? validationErrors.map((error) => typeof error === 'string' ? error : error?.message).filter(Boolean).join('; ')
@@ -44,7 +51,13 @@ async function request(path, { method = 'GET', body } = {}) {
       ? result
       : result?.message || result?.error?.message || result?.error || validationMessage || response.statusText
     const field = result?.field || result?.error?.field
-    throw new Error(`${message || `Request failed with status ${response.status}.`}${field ? ` (${field})` : ''}`)
+    const isHtmlResponse = typeof result === 'string' && /<!doctype html|<html[\s>]/i.test(result)
+    const readableMessage = isHtmlResponse
+      ? response.status === 409
+        ? 'This order’s current status does not allow that update. Refresh the kitchen board and try again.'
+        : `The server returned an unexpected response (${response.status}).`
+      : message || `Request failed with status ${response.status}.`
+    throw new Error(`${readableMessage}${field ? ` (${field})` : ''}`)
   }
 
   return result && typeof result === 'object' && 'data' in result ? result.data : result
@@ -61,7 +74,8 @@ function normalizeMenuItem(item) {
     ...item,
     categoryId: item.categoryId ?? (typeof category === 'object' ? category?.id : undefined),
     category: typeof category === 'string' ? category : category?.name || '',
-    image: item.image ?? item.imageUrl ?? '',
+    image: item.image || item.imageUrl || item.imageURL || item.image_url || '',
+    price: item.price ?? item.priceRate ?? item.price_rate ?? item.rate,
   }
 }
 
@@ -85,7 +99,15 @@ export const api = {
   },
   async getMenu() {
     const menu = await request('/menu')
-    return Array.isArray(menu) ? menu.map(normalizeMenuItem) : menu
+    return Array.isArray(menu)
+      ? menu.flatMap((entry) => Array.isArray(entry.items)
+        ? entry.items.map((item) => normalizeMenuItem({
+          ...item,
+          categoryId: item.categoryId ?? entry.id,
+          category: item.category ?? entry.name,
+        }))
+        : [normalizeMenuItem(entry)])
+      : menu
   },
   async saveMenuItem(item) {
     const path = item.id ? `/menu/${encodeURIComponent(item.id)}` : '/menu'
@@ -101,7 +123,15 @@ export const api = {
     return request(`/orders${query}`)
   },
   async placeOrder(order) {
-    const created = await request('/orders', { method: 'POST', body: order })
+    const body = {
+      tableNumber: order.tableNumber,
+      items: order.items.map((item) => ({
+        menuItemId: item.id,
+        quantity: item.quantity,
+      })),
+      note: order.note,
+    }
+    const created = await request('/orders', { method: 'POST', body })
     publishUpdate('order:new', created)
     return created
   },
