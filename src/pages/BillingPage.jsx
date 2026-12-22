@@ -6,7 +6,6 @@ import BillTable from '../components/BillTable'
 import { subscribeToUpdates } from '../services/socket'
 
 export default function BillingPage() {
-  const [tables, setTables] = useState([])
   const [orders, setOrders] = useState([])
   const [selected, setSelected] = useState(null)
   const [discount, setDiscount] = useState('')
@@ -14,9 +13,7 @@ export default function BillingPage() {
   const [paymentMethod, setPaymentMethod] = useState('Cash')
   const [error, setError] = useState('')
   async function load() {
-    const [nextTables, nextOrders] = await Promise.all([api.getTables(), api.getOrders()])
-    setTables(nextTables)
-    setOrders(nextOrders)
+    setOrders(await api.getOrders())
   }
   useEffect(() => {
     load().catch((failure) => setError(`Billing data couldn't be loaded. ${failure.message}`))
@@ -24,7 +21,11 @@ export default function BillingPage() {
       if (event.type.startsWith('order:') || event.type === 'bill:paid') load().catch((failure) => setError(failure.message))
     })
   }, [])
-  const openTables = useMemo(() => tables.filter((table) => orders.some((order) => order.tableNumber === table.number)), [tables, orders])
+  const openTables = useMemo(() => [...new Set(orders
+    .map((order) => Number(order.tableNumber))
+    .filter((tableNumber) => Number.isInteger(tableNumber) && tableNumber > 0))]
+    .sort((left, right) => left - right)
+    .map((number) => ({ number })), [orders])
   const selectedOrders = orders.filter((order) => order.tableNumber === selected)
   const mergedItems = Object.values(selectedOrders.flatMap((order) => order.items).reduce((result, item) => {
     const existing = result[item.id]
@@ -32,7 +33,7 @@ export default function BillingPage() {
     return result
   }, {}))
   const totals = calculateBill(mergedItems, discount, discountType)
-  const inProgress = selectedOrders.some((order) => !['served', 'rejected'].includes(order.status))
+  const inProgress = selectedOrders.some((order) => !['served', 'completed', 'complete', 'rejected'].includes(order.status))
 
   async function closeBill() {
     if (!selected || !mergedItems.length || !window.confirm(`Charge ${formatCurrency(totals.total)} and close table ${selected}?`)) return

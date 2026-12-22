@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 
 const CartContext = createContext(null)
 
@@ -14,7 +15,8 @@ function loadCart() {
 export function CartProvider({ children }) {
   const [items, setItems] = useState(loadCart)
   const [note, setNote] = useState('')
-  const tableNumber = Number(new URLSearchParams(window.location.search).get('table')) || Number(sessionStorage.getItem('restaurant-table')) || 0
+  const { search } = useLocation()
+  const tableNumber = Number(new URLSearchParams(search).get('table')) || 0
 
   useEffect(() => {
     localStorage.setItem('restaurant-cart', JSON.stringify(items))

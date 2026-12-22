@@ -75,7 +75,33 @@ function normalizeMenuItem(item) {
     categoryId: item.categoryId ?? (typeof category === 'object' ? category?.id : undefined),
     category: typeof category === 'string' ? category : category?.name || '',
     image: item.image || item.imageUrl || item.imageURL || item.image_url || '',
-    price: item.price ?? item.priceRate ?? item.price_rate ?? item.rate,
+    price: item.price ?? item.priceRate ?? item.price_rate ?? item.rate ?? item.unitPrice ?? item.unit_price,
+  }
+}
+
+function normalizeOrder(order) {
+  const tableNumber = Number(order.tableNumber ?? order.table_number)
+  const items = order.items ?? order.orderItems ?? order.order_items
+  if (!Array.isArray(items)) {
+    throw new Error(`Order ${order.id ?? ''} did not include an items list.`)
+  }
+  return {
+    ...order,
+    tableNumber: Number.isFinite(tableNumber) ? tableNumber : order.tableNumber,
+    items: items.map((item) => {
+      const menuItem = item.menuItem ?? item.menu_item ?? {}
+      const normalized = normalizeMenuItem({
+        ...menuItem,
+        ...item,
+        price: item.price ?? item.priceRate ?? item.price_rate ?? item.rate ?? item.unitPrice ?? item.unit_price
+          ?? menuItem.price ?? menuItem.priceRate ?? menuItem.price_rate ?? menuItem.rate ?? menuItem.unitPrice ?? menuItem.unit_price,
+      })
+      return {
+        ...normalized,
+        id: menuItem.id ?? item.menuItemId ?? item.menu_item_id ?? item.id,
+        quantity: Number(item.quantity),
+      }
+    }),
   }
 }
 
@@ -120,7 +146,9 @@ export const api = {
   },
   async getOrders(table) {
     const query = table ? `?tableNumber=${encodeURIComponent(Number(table))}` : ''
-    return request(`/orders${query}`)
+    const response = await request(`/orders${query}`)
+    const orders = Array.isArray(response) ? response : response?.orders
+    return Array.isArray(orders) ? orders.map(normalizeOrder) : orders
   },
   async placeOrder(order) {
     const body = {

@@ -25,7 +25,7 @@ function StaffPage({ roles, children }) {
 
 export default function App() {
   return <Routes>
-    <Route path="/" element={<Navigate to="/menu?table=5" replace />} />
+    <Route path="/" element={<Navigate to="/menu" replace />} />
     <Route path="/menu" element={<AppShell><MenuPage /></AppShell>} />
     <Route path="/cart" element={<AppShell><CartPage /></AppShell>} />
     <Route path="/orders" element={<AppShell><OrdersPage /></AppShell>} />
@@ -35,6 +35,6 @@ export default function App() {
     <Route path="/admin/tables" element={<StaffPage roles={['admin']}><AdminTablesPage /></StaffPage>} />
     <Route path="/admin/reports" element={<StaffPage roles={['admin']}><AdminReportsPage /></StaffPage>} />
     <Route path="/login" element={<AppShell><LoginPage /></AppShell>} />
-    <Route path="*" element={<Navigate to="/menu?table=5" replace />} />
+    <Route path="*" element={<Navigate to="/menu" replace />} />
   </Routes>
 }
